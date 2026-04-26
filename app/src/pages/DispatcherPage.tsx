@@ -1,195 +1,177 @@
 import { useState } from 'react';
-import { Truck, User, MapPin } from 'lucide-react';
+import Box from '@mui/material/Box';
+import Grid from '@mui/material/Grid';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import TableContainer from '@mui/material/TableContainer';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Paper from '@mui/material/Paper';
+import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import PeopleIcon from '@mui/icons-material/People';
+
 import Layout from '../components/Layout';
-import StatusBadge from '../components/StatusBadge';
+import KpiCard from '../components/KpiCard';
+import StatusChip from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
-
-function LiveMap() {
-    const { state } = useApp();
-    const drivers = state.drivers;
-
-    const toLat = (lat: number) => ((30.77 - lat) / 0.07) * 100;
-    const toLng = (lng: number) => ((lng - 76.76) / 0.08) * 100;
-
-    return (
-        <div className="map-container" style={{ height: 300 }}>
-            <div className="map-grid" />
-            <div style={{
-                position: 'absolute', inset: 0,
-                background: 'radial-gradient(ellipse at center, rgba(79,124,255,0.04), transparent 70%)'
-            }} />
-            <span style={{ position: 'absolute', top: '20%', left: '30%', fontSize: 10, color: 'var(--text-muted)', opacity: 0.6 }}>Chandigarh</span>
-            <span style={{ position: 'absolute', top: '40%', left: '55%', fontSize: 10, color: 'var(--text-muted)', opacity: 0.6 }}>Mohali</span>
-            <span style={{ position: 'absolute', top: '60%', left: '20%', fontSize: 10, color: 'var(--text-muted)', opacity: 0.6 }}>Panchkula</span>
-            {drivers.map(d => (
-                <div
-                    key={d.id}
-                    title={`${d.name} (${d.vehicleNo}) – ${d.available ? 'Available' : 'On Delivery'}`}
-                    className={`driver-dot ${d.available ? 'available' : 'busy'}`}
-                    style={{
-                        position: 'absolute',
-                        left: `${Math.min(90, Math.max(5, toLng(d.lng!)))}%`,
-                        top: `${Math.min(90, Math.max(5, toLat(d.lat!)))}%`
-                    }}
-                />
-            ))}
-            <div style={{
-                position: 'absolute', bottom: 12, right: 12, background: 'var(--bg-card)',
-                border: '1px solid var(--bg-border)', borderRadius: 8, padding: '8px 12px',
-                fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4
-            }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span className="avail-dot available" /> Available</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span className="avail-dot busy" /> On Delivery</div>
-            </div>
-            <div style={{ textAlign: 'center', position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', fontSize: 11, color: 'var(--text-muted)' }}>
-                Live Driver Locations (Simulated)
-            </div>
-        </div>
-    );
-}
+import type { Order } from '../types';
 
 function AssignModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-    const { state, dispatch } = useApp();
+    const { state, apiAssignDriver } = useApp();
     const [selected, setSelected] = useState('');
     const available = state.drivers.filter(d => d.available);
 
     const handleAssign = () => {
         if (!selected) return;
-        dispatch({ type: 'ASSIGN_DRIVER', orderId, driverId: selected });
+        apiAssignDriver(orderId, selected).catch(console.error);
         onClose();
     };
 
     return (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-            <div className="modal">
-                <div className="modal-header">
-                    <h3>Assign Driver to {orderId}</h3>
-                    <button className="modal-close" onClick={onClose}>✕</button>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {available.length === 0 && (
-                        <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>No available drivers at the moment.</p>
-                    )}
-                    {available.map(d => (
-                        <div
-                            key={d.id}
-                            className="driver-card"
-                            style={{
-                                cursor: 'pointer',
-                                border: selected === d.id ? '2px solid var(--accent-primary)' : undefined,
-                                background: selected === d.id ? 'rgba(79,124,255,0.08)' : undefined
-                            }}
-                            onClick={() => setSelected(d.id)}
-                        >
-                            <div className="driver-card-header">
-                                <span className="driver-name">{d.name}</span>
-                                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                                    <span className="avail-dot available" /> Available
-                                </span>
-                            </div>
-                            <div className="driver-vehicle">{d.vehicleNo} · 📞 {d.phone}</div>
-                        </div>
-                    ))}
-                </div>
-                <div className="modal-footer">
-                    <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                    <button className="btn btn-primary" disabled={!selected} onClick={handleAssign}>
-                        <Truck size={14} /> Assign Driver
-                    </button>
-                </div>
-            </div>
-        </div>
+        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+            <DialogTitle>Assign Driver to {orderId}</DialogTitle>
+            <DialogContent sx={{ pt: '16px !important' }}>
+                <FormControl fullWidth size="small">
+                    <InputLabel>Available Driver</InputLabel>
+                    <Select label="Available Driver" value={selected} onChange={e => setSelected(e.target.value)}>
+                        {available.map(d => (
+                            <MenuItem key={d.id} value={d.id}>
+                                {d.name} — {d.vehicleNo}
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose}>Cancel</Button>
+                <Button variant="contained" disabled={!selected} onClick={handleAssign}>Assign</Button>
+            </DialogActions>
+        </Dialog>
     );
 }
 
 export default function DispatcherPage() {
     const { state } = useApp();
-    const [assigningOrder, setAssigningOrder] = useState<string | null>(null);
+    const [assignOrderId, setAssignOrderId] = useState<string | null>(null);
 
-    const processing = state.orders.filter(o => o.status === 'Processing');
-    const dispatched = state.orders.filter(o => o.status === 'Dispatched');
-    const available = state.drivers.filter(d => d.available);
+    const processing = state.orders.filter(o => o.status === 'Processing').length;
+    const inTransit = state.orders.filter(o => o.status === 'Dispatched').length;
+    const available = state.drivers.filter(d => d.available).length;
+    const readyOrders = state.orders.filter(o => o.status === 'Processing');
 
     return (
         <Layout title="Dispatcher Dashboard">
-            <div className="kpi-grid">
-                <div className="kpi-card yellow">
-                    <div className="kpi-icon yellow"><MapPin size={22} /></div>
-                    <div className="kpi-info"><h4>{processing.length}</h4><p>Ready to Dispatch</p></div>
-                </div>
-                <div className="kpi-card blue">
-                    <div className="kpi-icon blue"><Truck size={22} /></div>
-                    <div className="kpi-info"><h4>{dispatched.length}</h4><p>In Transit</p></div>
-                </div>
-                <div className="kpi-card green">
-                    <div className="kpi-icon green"><User size={22} /></div>
-                    <div className="kpi-info"><h4>{available.length}</h4><p>Available Drivers</p></div>
-                </div>
-                <div className="kpi-card cyan">
-                    <div className="kpi-icon cyan"><User size={22} /></div>
-                    <div className="kpi-info"><h4>{state.drivers.length}</h4><p>Total Drivers</p></div>
-                </div>
-            </div>
+            {assignOrderId && <AssignModal orderId={assignOrderId} onClose={() => setAssignOrderId(null)} />}
 
-            <div className="card mb-6">
-                <div className="card-header"><h3>🗺️ Live Driver Map</h3></div>
-                <LiveMap />
-            </div>
+            <Grid container spacing={2} sx={{ mb: 3 }}>
+                <Grid size={{ xs: 6, md: 4 }}><KpiCard label="Ready to Dispatch" value={processing} Icon={AssignmentIndIcon} /></Grid>
+                <Grid size={{ xs: 6, md: 4 }}><KpiCard label="In Transit" value={inTransit} Icon={LocalShippingIcon} color="primary.main" /></Grid>
+                <Grid size={{ xs: 6, md: 4 }}><KpiCard label="Available Drivers" value={available} Icon={PeopleIcon} color="success.main" /></Grid>
+            </Grid>
 
-            <div className="grid-2">
-                <div className="card">
-                    <div className="card-header"><h3>Ready to Dispatch</h3></div>
-                    {processing.length === 0 ? (
-                        <div className="empty-state"><Truck size={36} /><h4>No orders pending dispatch</h4></div>
-                    ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            {processing.map(o => (
-                                <div key={o.id} className="order-card">
-                                    <div className="order-card-header">
-                                        <span className="order-id">{o.id}</span>
-                                        <StatusBadge status={o.status} />
-                                    </div>
-                                    <div className="order-client">{o.clientName}</div>
-                                    <div className="order-meta">
-                                        <span>📍 {o.originWarehouse} → {o.destination}</span>
-                                        <span>📦 {o.items}</span>
-                                    </div>
-                                    <div className="order-actions">
-                                        <button className="btn btn-primary btn-sm" onClick={() => setAssigningOrder(o.id)}>
-                                            <Truck size={12} /> Assign Driver
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
+            <Grid container spacing={3}>
+                <Grid size={{ xs: 12, md: 7 }}>
+                    <Typography variant="h6" sx={{ mb: 1 }}>Orders Ready for Dispatch</Typography>
+                    <TableContainer component={Paper} variant="outlined">
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    {['Order ID', 'Client', 'Destination', 'Items', 'Action'].map(h => (
+                                        <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>
+                                    ))}
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {readyOrders.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={5} align="center">
+                                            <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                                                No orders ready for dispatch.
+                                            </Typography>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : readyOrders.map((order: Order) => (
+                                    <TableRow key={order.id} hover>
+                                        <TableCell><Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{order.id}</Typography></TableCell>
+                                        <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{order.clientName}</Typography></TableCell>
+                                        <TableCell>{order.destination}</TableCell>
+                                        <TableCell><Typography variant="caption">{order.items}</Typography></TableCell>
+                                        <TableCell>
+                                            <Button size="small" variant="outlined" onClick={() => setAssignOrderId(order.id)}>
+                                                Assign Driver
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </Grid>
 
-                <div className="card">
-                    <div className="card-header"><h3>Driver Directory</h3></div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {state.drivers.map(d => (
-                            <div key={d.id} className="driver-card">
-                                <div className="driver-card-header">
-                                    <span className="driver-name">{d.name}</span>
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: d.available ? 'var(--accent-success)' : 'var(--accent-danger)' }}>
-                                        <span className={`avail-dot ${d.available ? 'available' : 'busy'}`} />
-                                        {d.available ? 'Available' : 'On Delivery'}
-                                    </span>
-                                </div>
-                                <div className="driver-vehicle">{d.vehicleNo} · 📞 {d.phone}</div>
-                                {!d.available && (
-                                    <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-muted)' }}>
-                                        Assigned: {state.orders.find(o => o.driverId === d.id && o.status === 'Dispatched')?.id || '—'}
-                                    </div>
-                                )}
-                            </div>
+                <Grid size={{ xs: 12, md: 5 }}>
+                    <Typography variant="h6" sx={{ mb: 1 }}>Driver Directory</Typography>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        {state.drivers.map(driver => (
+                            <Card key={driver.id} variant="outlined">
+                                <CardContent sx={{ p: '12px !important', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <Box>
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{driver.name}</Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                            {driver.vehicleNo} &nbsp;|&nbsp; {driver.phone}
+                                        </Typography>
+                                    </Box>
+                                    <Chip label={driver.available ? 'Available' : 'On Route'}
+                                        color={driver.available ? 'success' : 'default'} size="small" />
+                                </CardContent>
+                            </Card>
                         ))}
-                    </div>
-                </div>
-            </div>
+                    </Box>
+                </Grid>
+            </Grid>
 
-            {assigningOrder && <AssignModal orderId={assigningOrder} onClose={() => setAssigningOrder(null)} />}
+            <Box sx={{ mt: 3 }}>
+                <Typography variant="h6" sx={{ mb: 1 }}>Active Dispatches</Typography>
+                <TableContainer component={Paper} variant="outlined">
+                    <Table size="small">
+                        <TableHead>
+                            <TableRow>
+                                {['Order ID', 'Client', 'Driver', 'Destination', 'Status'].map(h => (
+                                    <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>
+                                ))}
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {state.orders.filter(o => o.status === 'Dispatched').map(order => {
+                                const driver = state.drivers.find(d => d.id === order.driverId);
+                                return (
+                                    <TableRow key={order.id} hover>
+                                        <TableCell><Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{order.id}</Typography></TableCell>
+                                        <TableCell>{order.clientName}</TableCell>
+                                        <TableCell>{driver?.name ?? '—'}</TableCell>
+                                        <TableCell>{order.destination}</TableCell>
+                                        <TableCell><StatusChip status={order.status} /></TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+            </Box>
         </Layout>
     );
 }

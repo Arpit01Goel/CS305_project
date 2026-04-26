@@ -1,94 +1,160 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp, DEMO_USERS } from '../context/AppContext';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import TextField from '@mui/material/TextField';
+import Button from '@mui/material/Button';
+
+import Alert from '@mui/material/Alert';
+import Divider from '@mui/material/Divider';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+
+import { useApp } from '../context/AppContext';
+import { authApi } from '../api';
 import type { Role } from '../types';
+import {
+    APP_CONFIG,
+    ROLE_LABELS,
+    ROLE_PATHS,
+    ROLE_DEMO_USERNAMES,
+    DEMO_PASSWORD,
+} from '../config/app.config';
 
-const ROLES: { role: Role; label: string; emoji: string; desc: string }[] = [
-    { role: 'operations', label: 'Operations', emoji: '📋', desc: 'Create & manage orders' },
-    { role: 'warehouse', label: 'Warehouse', emoji: '🏭', desc: 'Accept & process stock' },
-    { role: 'dispatcher', label: 'Dispatcher', emoji: '🗂️', desc: 'Assign drivers to orders' },
-    { role: 'driver', label: 'Truck Driver', emoji: '🚛', desc: 'Track & deliver orders' },
-    { role: 'finance', label: 'Finance', emoji: '💰', desc: 'View bills & generate PDFs' },
-    { role: 'owner', label: 'Owner', emoji: '👑', desc: 'Analytics & reports' },
-];
-
-const ROLE_PATHS: Record<Role, string> = {
-    operations: '/operations',
-    warehouse: '/warehouse',
-    dispatcher: '/dispatcher',
-    driver: '/driver',
-    finance: '/finance',
-    owner: '/owner',
-};
+const ROLES: Role[] = ['operations', 'warehouse', 'dispatcher', 'driver', 'finance', 'owner'];
 
 export default function Login() {
-    const [selected, setSelected] = useState<Role | null>(null);
     const { dispatch } = useApp();
     const navigate = useNavigate();
+    const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
 
-    const handleLogin = () => {
-        if (!selected) return;
-        const user = DEMO_USERS.find(u => u.role === selected)!;
-        dispatch({ type: 'LOGIN', user });
-        navigate(ROLE_PATHS[selected]);
+    const handleRoleSelect = (role: Role) => {
+        setSelectedRole(role);
+        setUsername(ROLE_DEMO_USERNAMES[role]);
+        setPassword(DEMO_PASSWORD);
+        setError('');
     };
 
+    const handleSubmit = async () => {
+        if (!username || !password) return;
+        setLoading(true);
+        setError('');
+        try {
+            const user = await authApi.login(username, password);
+            dispatch({ type: 'LOGIN', user });
+            navigate(ROLE_PATHS[user.role as Role]);
+        } catch {
+            setError('Invalid credentials. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const canSubmit = username.trim().length > 0 && password.length > 0 && !loading;
+
     return (
-        <div className="login-page">
-            <div className="login-bg-glow login-glow-1" />
-            <div className="login-bg-glow login-glow-2" />
-            <div className="login-card">
-                <div className="login-logo">
-                    <div className="login-logo-icon">
-                        <span style={{ fontSize: 24 }}>🚚</span>
-                    </div>
-                    <div>
-                        <h1>LogiFlow</h1>
-                        <p>Delivery Workflow Portal</p>
-                    </div>
-                </div>
-                <h2 className="login-title">Welcome Back</h2>
-                <p className="login-subtitle">Select your role to continue to your dashboard</p>
+        <Box sx={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: 'background.default',
+            p: 2,
+        }}>
+            <Card sx={{ width: '100%', maxWidth: 480 }} elevation={4}>
+                <CardContent sx={{ p: 4 }}>
+                    {/* Header */}
+                    <Box sx={{ textAlign: 'center', mb: 3 }}>
+                        <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
+                            {APP_CONFIG.name}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            {APP_CONFIG.tagline}
+                        </Typography>
+                    </Box>
 
-                <div className="role-grid">
-                    {ROLES.map(r => (
-                        <button
-                            key={r.role}
-                            className={`role-btn ${selected === r.role ? 'selected' : ''}`}
-                            onClick={() => setSelected(r.role)}
-                        >
-                            <div className="role-btn-icon">{r.emoji}</div>
-                            <div className="role-btn-label">{r.label}</div>
-                            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{r.desc}</div>
-                        </button>
-                    ))}
-                </div>
+                    <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                        Select your role
+                    </Typography>
 
-                {selected && (
-                    <div style={{
-                        padding: '10px 14px', background: 'rgba(79,124,255,0.08)',
-                        border: '1px solid rgba(79,124,255,0.2)', borderRadius: 8,
-                        fontSize: 12, color: 'var(--text-secondary)', marginBottom: 16
-                    }}>
-                        Logging in as <strong style={{ color: 'var(--accent-primary)' }}>
-                            {DEMO_USERS.find(u => u.role === selected)?.name}
-                        </strong>
-                    </div>
-                )}
+                    {/* Role selector */}
+                    <ToggleButtonGroup
+                        value={selectedRole}
+                        exclusive
+                        onChange={(_e, val) => { if (val) handleRoleSelect(val); }}
+                        sx={{ mb: 3 }}
+                    >
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                            {ROLES.map(role => (
+                                <Box key={role} sx={{ width: 'calc(50% - 4px)' }}>
+                                    <ToggleButton
+                                        value={role}
+                                        fullWidth
+                                        size="small"
+                                        sx={{ textTransform: 'none', justifyContent: 'flex-start', px: 1.5 }}
+                                    >
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                            {ROLE_LABELS[role]}
+                                        </Typography>
+                                    </ToggleButton>
+                                </Box>
+                            ))}
+                        </Box>
+                    </ToggleButtonGroup>
 
-                <button
-                    className="btn btn-primary"
-                    style={{ width: '100%', padding: '12px', justifyContent: 'center', fontSize: 15 }}
-                    disabled={!selected}
-                    onClick={handleLogin}
-                >
-                    Enter Portal →
-                </button>
+                    <Divider sx={{ mb: 3 }} />
 
-                <p style={{ textAlign: 'center', marginTop: 16, fontSize: 11, color: 'var(--text-muted)' }}>
-                    Demo environment — no password required
-                </p>
-            </div>
-        </div>
+                    {/* Credential fields */}
+                    <TextField
+                        fullWidth
+                        label="Username"
+                        id="login-username"
+                        value={username}
+                        onChange={e => setUsername(e.target.value)}
+                        autoComplete="username"
+                        placeholder="e.g. meera"
+                        size="small"
+                        sx={{ mb: 2 }}
+                        slotProps={{ htmlInput: { 'data-testid': 'username-input' } }}
+                    />
+                    <TextField
+                        fullWidth
+                        label="Password"
+                        id="login-password"
+                        type="password"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        autoComplete="current-password"
+                        placeholder="demo123"
+                        size="small"
+                        sx={{ mb: 3 }}
+                    />
+
+                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+                    <Button
+                        id="login-submit"
+                        fullWidth
+                        variant="contained"
+                        size="large"
+                        onClick={handleSubmit}
+                        disabled={!canSubmit}
+                    >
+                        {loading ? 'Signing in...' : 'Enter Portal'}
+                    </Button>
+
+                    <Typography variant="caption" color="text.secondary"
+                        sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
+                        All demo accounts use password <strong>{DEMO_PASSWORD}</strong>
+                    </Typography>
+                </CardContent>
+            </Card>
+        </Box>
     );
 }

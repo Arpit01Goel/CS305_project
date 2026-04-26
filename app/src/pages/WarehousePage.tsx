@@ -1,139 +1,120 @@
 import { useState } from 'react';
-import { CheckCircle, Clock, Warehouse, Package, Truck } from 'lucide-react';
-import Layout from '../components/Layout';
-import StatusBadge from '../components/StatusBadge';
-import { useApp } from '../context/AppContext';
+import Box from '@mui/material/Box';
+import Grid from '@mui/material/Grid';
+import Button from '@mui/material/Button';
+import Tabs from '@mui/material/Tabs';
+import Tab from '@mui/material/Tab';
+import Typography from '@mui/material/Typography';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TableContainer from '@mui/material/TableContainer';
+import Paper from '@mui/material/Paper';
+import Chip from '@mui/material/Chip';
+import WarehouseIcon from '@mui/icons-material/Warehouse';
+import InboxIcon from '@mui/icons-material/MoveToInbox';
+import PauseCircleIcon from '@mui/icons-material/PauseCircle';
+import SettingsIcon from '@mui/icons-material/Settings';
 
-type StockItem = { name: string; qty: number; unit: string };
+import Layout from '../components/Layout';
+import KpiCard from '../components/KpiCard';
+import StatusChip from '../components/StatusChip';
+import { useApp } from '../context/AppContext';
+import type { Order } from '../types';
 
 export default function WarehousePage() {
-    const { state, dispatch } = useApp();
-    const [activeTab, setActiveTab] = useState<'incoming' | 'stock'>('incoming');
+    const { state, apiUpdateStatus } = useApp();
+    const [tab, setTab] = useState(0);
 
     const incoming = state.orders.filter(o => o.status === 'Created');
-    const waitlisted = state.orders.filter(o => o.status === 'Waitlisted');
-    const processing = state.orders.filter(o => o.status === 'Processing');
+    const waitlisted = state.orders.filter(o => o.status === 'Waitlisted').length;
+    const processing = state.orders.filter(o => o.status === 'Processing').length;
 
-    const acceptOrder = (orderId: string) => {
-        dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status: 'Processing' });
-    };
-    const waitlistOrder = (orderId: string) => {
-        dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status: 'Waitlisted' });
+    const handleAction = (order: Order, status: 'Processing' | 'Waitlisted') => {
+        apiUpdateStatus(order.id, status).catch(console.error);
     };
 
     return (
         <Layout title="Warehouse Dashboard">
-            <div className="kpi-grid">
-                <div className="kpi-card yellow">
-                    <div className="kpi-icon yellow"><Package size={22} /></div>
-                    <div className="kpi-info"><h4>{incoming.length}</h4><p>Incoming Orders</p></div>
-                </div>
-                <div className="kpi-card red">
-                    <div className="kpi-icon red"><Clock size={22} /></div>
-                    <div className="kpi-info"><h4>{waitlisted.length}</h4><p>Waitlisted</p></div>
-                </div>
-                <div className="kpi-card cyan">
-                    <div className="kpi-icon cyan"><Truck size={22} /></div>
-                    <div className="kpi-info"><h4>{processing.length}</h4><p>Processing</p></div>
-                </div>
-                <div className="kpi-card green">
-                    <div className="kpi-icon green"><Warehouse size={22} /></div>
-                    <div className="kpi-info"><h4>{state.warehouses.length}</h4><p>Warehouses</p></div>
-                </div>
-            </div>
+            <Grid container spacing={2} sx={{ mb: 3 }}>
+                <Grid size={{ xs: 6, md: 3 }}><KpiCard label="Incoming Orders" value={incoming.length} Icon={InboxIcon} /></Grid>
+                <Grid size={{ xs: 6, md: 3 }}><KpiCard label="Waitlisted" value={waitlisted} Icon={PauseCircleIcon} color="warning.main" /></Grid>
+                <Grid size={{ xs: 6, md: 3 }}><KpiCard label="Processing" value={processing} Icon={SettingsIcon} color="info.main" /></Grid>
+                <Grid size={{ xs: 6, md: 3 }}><KpiCard label="Warehouses" value={state.warehouses.length} Icon={WarehouseIcon} color="secondary.main" /></Grid>
+            </Grid>
 
-            {/* Tabs */}
-            <div className="flex gap-2 mb-4">
-                {(['incoming', 'stock'] as const).map(tab => (
-                    <button key={tab} className={`btn ${activeTab === tab ? 'btn-primary' : 'btn-ghost'} btn-sm`}
-                        onClick={() => setActiveTab(tab)}>
-                        {tab === 'incoming' ? '📦 Incoming Orders' : '🏭 Stock Levels'}
-                    </button>
-                ))}
-            </div>
+            <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2 }}>
+                <Tab label="Incoming Orders" />
+                <Tab label="Stock Levels" />
+            </Tabs>
 
-            {activeTab === 'incoming' && (
-                <>
-                    <div className="card section-gap">
-                        <div className="card-header"><h3>Orders Awaiting Acceptance</h3></div>
-                        {incoming.length === 0 ? (
-                            <div className="empty-state"><CheckCircle size={40} /><h4>All clear!</h4><p>No pending orders right now.</p></div>
-                        ) : (
-                            <div className="grid-auto">
-                                {incoming.map(o => (
-                                    <div key={o.id} className="order-card">
-                                        <div className="order-card-header">
-                                            <span className="order-id">{o.id}</span>
-                                            <StatusBadge status={o.status} />
-                                        </div>
-                                        <div className="order-client">{o.clientName}</div>
-                                        <div className="order-meta">
-                                            <span>📍 {o.originWarehouse} → {o.destination}</span>
-                                            <span>📦 {o.items}</span>
-                                            <span>🚛 {o.quantity} truck(s)</span>
-                                        </div>
-                                        <div className="order-actions">
-                                            <button className="btn btn-success btn-sm" onClick={() => acceptOrder(o.id)}>
-                                                <CheckCircle size={12} /> Accept
-                                            </button>
-                                            <button className="btn btn-warning btn-sm" onClick={() => waitlistOrder(o.id)}>
-                                                <Clock size={12} /> Waitlist
-                                            </button>
-                                        </div>
-                                    </div>
+            {tab === 0 && (
+                <TableContainer component={Paper} variant="outlined">
+                    <Table size="small">
+                        <TableHead>
+                            <TableRow>
+                                {['Order ID', 'Client', 'Origin', 'Items', 'Qty', 'Status', 'Actions'].map(h => (
+                                    <TableCell key={h} sx={{ fontWeight: 700 }}>{h}</TableCell>
                                 ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {waitlisted.length > 0 && (
-                        <div className="card">
-                            <div className="card-header"><h3>Waitlisted Orders</h3></div>
-                            <div className="grid-auto">
-                                {waitlisted.map(o => (
-                                    <div key={o.id} className="order-card">
-                                        <div className="order-card-header">
-                                            <span className="order-id">{o.id}</span>
-                                            <StatusBadge status={o.status} />
-                                        </div>
-                                        <div className="order-client">{o.clientName}</div>
-                                        <div className="order-meta">
-                                            <span>📍 {o.destination}</span>
-                                            <span>📦 {o.items}</span>
-                                        </div>
-                                        <div className="order-actions">
-                                            <button className="btn btn-success btn-sm" onClick={() => acceptOrder(o.id)}>
-                                                <CheckCircle size={12} /> Accept Now
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {state.orders.filter(o => ['Created', 'Waitlisted', 'Processing'].includes(o.status)).map(order => (
+                                <TableRow key={order.id} hover>
+                                    <TableCell><Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{order.id}</Typography></TableCell>
+                                    <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{order.clientName}</Typography></TableCell>
+                                    <TableCell>{order.originWarehouse}</TableCell>
+                                    <TableCell>{order.items}</TableCell>
+                                    <TableCell>{order.quantity}</TableCell>
+                                    <TableCell><StatusChip status={order.status} /></TableCell>
+                                    <TableCell>
+                                        {order.status === 'Created' && (
+                                            <Box sx={{ display: 'flex', gap: 1 }}>
+                                                <Button size="small" variant="outlined" color="success"
+                                                    onClick={() => handleAction(order, 'Processing')}>Accept</Button>
+                                                <Button size="small" variant="outlined" color="warning"
+                                                    onClick={() => handleAction(order, 'Waitlisted')}>Waitlist</Button>
+                                            </Box>
+                                        )}
+                                        {order.status === 'Waitlisted' && (
+                                            <Button size="small" variant="outlined" color="success"
+                                                onClick={() => handleAction(order, 'Processing')}>Accept</Button>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
             )}
 
-            {activeTab === 'stock' && (
-                <div className="grid-3">
+            {tab === 1 && (
+                <Grid container spacing={2}>
                     {state.warehouses.map(wh => (
-                        <div key={wh.warehouseId} className="card">
-                            <div className="card-header">
-                                <h3 style={{ fontSize: 14 }}>{wh.name}</h3>
-                            </div>
-                            <p className="text-xs text-muted mb-3">📍 {wh.location}</p>
-                            {wh.items.map((item: StockItem) => (
-                                <div key={item.name} className="stock-item">
-                                    <span>{item.name}</span>
-                                    <span>
-                                        <span className="stock-qty">{item.qty.toLocaleString()}</span>{' '}
-                                        <span className="text-muted">{item.unit}</span>
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
+                        <Grid size={{ xs: 12, md: 4 }} key={wh.warehouseId}>
+                            <Card variant="outlined">
+                                <CardContent>
+                                    <Typography variant="subtitle1" sx={{ fontWeight: 700 }} gutterBottom>
+                                        {wh.name}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                                        {wh.location}
+                                    </Typography>
+                                    {wh.items.map(item => (
+                                        <Box key={item.name} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                            <Typography variant="body2">{item.name}</Typography>
+                                            <Chip label={`${item.qty} ${item.unit}`} size="small" variant="outlined" />
+                                        </Box>
+                                    ))}
+                                </CardContent>
+                            </Card>
+                        </Grid>
                     ))}
-                </div>
+                </Grid>
             )}
         </Layout>
     );

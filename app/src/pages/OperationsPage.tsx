@@ -1,193 +1,227 @@
-import { useState } from 'react';
-import { Plus, Package, MapPin, ArrowRight, X, Truck } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import Grid from '@mui/material/Grid';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
+import Box from '@mui/material/Box';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import TextField from '@mui/material/TextField';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import AddIcon from '@mui/icons-material/Add';
+import CancelIcon from '@mui/icons-material/Cancel';
+import EditNoteIcon from '@mui/icons-material/EditNote';
+import FlagIcon from '@mui/icons-material/Flag';
+import InventoryIcon from '@mui/icons-material/Inventory';
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
+
 import Layout from '../components/Layout';
-import StatusBadge from '../components/StatusBadge';
+import KpiCard from '../components/KpiCard';
+import DataTable from '../components/DataTable';
+import StatusChip from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
+import type { Order } from '../types';
 
-const WAREHOUSES = ['Chandigarh Central', 'Mohali Hub', 'Panchkula Store'];
-const PIPELINE_STEPS = ['Created', 'Processing', 'Dispatched', 'Delivered'];
-
-function OrderPipeline() {
-    const { state } = useApp();
-    const orders = state.orders;
-    const counts: Record<string, number> = {
-        Created: orders.filter(o => o.status === 'Created').length,
-        Waitlisted: orders.filter(o => o.status === 'Waitlisted').length,
-        Processing: orders.filter(o => o.status === 'Processing').length,
-        Dispatched: orders.filter(o => o.status === 'Dispatched').length,
-        Delivered: orders.filter(o => o.status === 'Delivered').length,
-    };
-
-    return (
-        <div className="status-pipeline mb-6">
-            {PIPELINE_STEPS.map((step, i) => (
-                <div key={step} className="pipeline-step">
-                    <div className={`pipeline-dot ${i === 0 ? 'active' : counts[step] > 0 ? 'done' : ''}`}>
-                        {counts[step] > 0 ? counts[step] : i + 1}
-                    </div>
-                    <span className={`pipeline-label ${i === 0 ? 'active' : counts[step] > 0 ? 'done' : ''}`}>{step}</span>
-                </div>
-            ))}
-        </div>
-    );
-}
-
-function CreateOrderModal({ onClose }: { onClose: () => void }) {
-    const { state, dispatch } = useApp();
-    const [form, setForm] = useState({
-        clientName: '', originWarehouse: WAREHOUSES[0], destination: '', items: '', quantity: 1,
-    });
-
-    const handleSubmit = () => {
-        if (!form.clientName || !form.destination || !form.items) return;
-        dispatch({
-            type: 'CREATE_ORDER',
-            order: { ...form, createdBy: state.currentUser!.name },
-        });
-        onClose();
-    };
-
-    return (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-            <div className="modal">
-                <div className="modal-header">
-                    <h3>Create New Order</h3>
-                    <button className="modal-close" onClick={onClose}><X size={18} /></button>
-                </div>
-                <div className="form-group">
-                    <label>Client Name</label>
-                    <input placeholder="e.g. Sharma Constructions" value={form.clientName}
-                        onChange={e => setForm(f => ({ ...f, clientName: e.target.value }))} />
-                </div>
-                <div className="form-row">
-                    <div className="form-group">
-                        <label>Origin Warehouse</label>
-                        <select value={form.originWarehouse}
-                            onChange={e => setForm(f => ({ ...f, originWarehouse: e.target.value }))}>
-                            {WAREHOUSES.map(w => <option key={w}>{w}</option>)}
-                        </select>
-                    </div>
-                    <div className="form-group">
-                        <label>Destination</label>
-                        <input placeholder="e.g. Ludhiana" value={form.destination}
-                            onChange={e => setForm(f => ({ ...f, destination: e.target.value }))} />
-                    </div>
-                </div>
-                <div className="form-group">
-                    <label>Items / Description</label>
-                    <input placeholder="e.g. Steel Rods, Cement Bags" value={form.items}
-                        onChange={e => setForm(f => ({ ...f, items: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                    <label>Quantity (Trucks)</label>
-                    <input type="number" min={1} value={form.quantity}
-                        onChange={e => setForm(f => ({ ...f, quantity: +e.target.value }))} />
-                </div>
-                <div className="modal-footer">
-                    <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                    <button className="btn btn-primary" onClick={handleSubmit}>
-                        <Plus size={14} /> Create Order
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
+function PriorityChip({ priority }: { priority?: string }) {
+    if (!priority || priority === 'Normal') return null;
+    return <Chip label={priority} size="small" color={priority === 'Express' ? 'error' : 'warning'} sx={{ ml: 1, height: 20, fontSize: '0.65rem' }} />;
 }
 
 export default function OperationsPage() {
-    const { state } = useApp();
+    const { state, apiCreateOrder, apiCancelOrder, apiSetNotes, apiSetPriority } = useApp();
     const [showCreate, setShowCreate] = useState(false);
-    const [filter, setFilter] = useState('all');
+    
+    // Dialog states
+    const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
+    const [cancelReason, setCancelReason] = useState('');
+    
+    const [notesOrderId, setNotesOrderId] = useState<string | null>(null);
+    const [notesText, setNotesText] = useState('');
+    
+    const [priorityOrderId, setPriorityOrderId] = useState<string | null>(null);
+    const [priorityLevel, setPriorityLevel] = useState('Normal');
 
-    const myOrders = state.orders.filter(o =>
-        filter === 'all' || o.status.toLowerCase() === filter
-    );
+    // Filter states
+    const [search, setSearch] = useState('');
+    
+    const orders = state.orders;
+    const createdCount = orders.filter(o => o.status === 'Created').length;
+    const processingCount = orders.filter(o => o.status === 'Processing').length;
+    const deliveredCount = orders.filter(o => o.status === 'Delivered').length;
 
-    const total = state.orders.length;
-    const delivered = state.orders.filter(o => o.status === 'Delivered').length;
-    const inTransit = state.orders.filter(o => o.status === 'Dispatched').length;
-    const pending = state.orders.filter(o => ['Created', 'Waitlisted', 'Processing'].includes(o.status)).length;
+    const filteredOrders = useMemo(() => {
+        const q = search.toLowerCase();
+        return orders.filter(o => 
+            o.clientName.toLowerCase().includes(q) ||
+            o.destination.toLowerCase().includes(q) ||
+            o.status.toLowerCase().includes(q)
+        );
+    }, [orders, search]);
+
+    // Create Form
+    const warehouses = state.warehouses.map(w => w.name);
+    const [form, setForm] = useState({ clientName: '', originWarehouse: warehouses[0] ?? '', destination: '', items: '', quantity: 1, priority: 'Normal' });
+    const setF = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+
+    const handleCreate = async () => {
+        if (!form.clientName || !form.destination || !form.items) return;
+        await apiCreateOrder({ ...form, createdBy: state.currentUser!.name });
+        setShowCreate(false);
+        setForm({ clientName: '', originWarehouse: warehouses[0] ?? '', destination: '', items: '', quantity: 1, priority: 'Normal' });
+    };
+
+    const handleCancel = async () => {
+        if (cancelOrderId && cancelReason) {
+            await apiCancelOrder(cancelOrderId, cancelReason);
+            setCancelOrderId(null);
+            setCancelReason('');
+        }
+    };
+
+    const handleSaveNotes = async () => {
+        if (notesOrderId) {
+            await apiSetNotes(notesOrderId, notesText);
+            setNotesOrderId(null);
+            setNotesText('');
+        }
+    };
+
+    const handleSetPriority = async () => {
+        if (priorityOrderId) {
+            await apiSetPriority(priorityOrderId, priorityLevel);
+            setPriorityOrderId(null);
+        }
+    };
+
+    const columns = [
+        { key: 'id', label: 'Order ID', render: (o: Order) => (
+            <Box>
+                <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{o.id}</Typography>
+                <PriorityChip priority={o.priority} />
+            </Box>
+        ) },
+        { key: 'client', label: 'Client / Dest', render: (o: Order) => (
+            <Box>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{o.clientName}</Typography>
+                <Typography variant="caption" color="text.secondary">{o.originWarehouse} → {o.destination}</Typography>
+            </Box>
+        ) },
+        { key: 'items', label: 'Items', render: (o: Order) => o.items },
+        { key: 'status', label: 'Status', render: (o: Order) => <StatusChip status={o.status} /> },
+        { key: 'notes', label: 'Notes', render: (o: Order) => (
+            <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 150, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {o.notes || '-'}
+            </Typography>
+        ) },
+        { key: 'actions', label: 'Actions', render: (o: Order) => (
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <IconButton size="small" color="primary" onClick={() => { setNotesOrderId(o.id); setNotesText(o.notes || ''); }} title="Edit Notes">
+                    <EditNoteIcon fontSize="small" />
+                </IconButton>
+                <IconButton size="small" color="secondary" onClick={() => { setPriorityOrderId(o.id); setPriorityLevel(o.priority || 'Normal'); }} title="Set Priority">
+                    <FlagIcon fontSize="small" />
+                </IconButton>
+                {['Created', 'Waitlisted'].includes(o.status) && (
+                    <IconButton size="small" color="error" onClick={() => { setCancelOrderId(o.id); setCancelReason(''); }} title="Cancel Order">
+                        <CancelIcon fontSize="small" />
+                    </IconButton>
+                )}
+            </Box>
+        ) },
+    ];
 
     return (
         <Layout title="Operations Dashboard">
-            {/* KPIs */}
-            <div className="kpi-grid">
-                <div className="kpi-card blue">
-                    <div className="kpi-icon blue"><Package size={22} /></div>
-                    <div className="kpi-info"><h4>{total}</h4><p>Total Orders</p></div>
-                </div>
-                <div className="kpi-card green">
-                    <div className="kpi-icon green"><Truck size={22} /></div>
-                    <div className="kpi-info"><h4>{delivered}</h4><p>Delivered</p></div>
-                </div>
-                <div className="kpi-card yellow">
-                    <div className="kpi-icon yellow"><MapPin size={22} /></div>
-                    <div className="kpi-info"><h4>{inTransit}</h4><p>In Transit</p></div>
-                </div>
-                <div className="kpi-card red">
-                    <div className="kpi-icon red"><ArrowRight size={22} /></div>
-                    <div className="kpi-info"><h4>{pending}</h4><p>Pending</p></div>
-                </div>
-            </div>
+            <Grid container spacing={2} sx={{ mb: 3 }}>
+                <Grid size={{ xs: 12, md: 4 }}><KpiCard label="Created (Needs Processing)" value={createdCount} Icon={InventoryIcon} /></Grid>
+                <Grid size={{ xs: 12, md: 4 }}><KpiCard label="Processing" value={processingCount} Icon={HourglassEmptyIcon} color="warning.main" /></Grid>
+                <Grid size={{ xs: 12, md: 4 }}><KpiCard label="Delivered" value={deliveredCount} Icon={CheckCircleOutlineIcon} color="success.main" /></Grid>
+            </Grid>
 
-            {/* Pipeline */}
-            <OrderPipeline />
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 2 }}>
+                <TextField size="small" placeholder="Search by client, destination, or status..." value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 300 }} />
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowCreate(true)}>New Order</Button>
+            </Box>
 
-            {/* Order List */}
-            <div className="card">
-                <div className="card-header">
-                    <h3>All Orders</h3>
-                    <div className="flex gap-2 items-center">
-                        <select value={filter} onChange={e => setFilter(e.target.value)}
-                            style={{ padding: '6px 12px', width: 'auto', fontSize: 12 }}>
-                            <option value="all">All Status</option>
-                            <option value="created">Created</option>
-                            <option value="waitlisted">Waitlisted</option>
-                            <option value="processing">Processing</option>
-                            <option value="dispatched">Dispatched</option>
-                            <option value="delivered">Delivered</option>
-                        </select>
-                        <button className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>
-                            <Plus size={13} /> New Order
-                        </button>
-                    </div>
-                </div>
-                <div className="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Order ID</th>
-                                <th>Client</th>
-                                <th>Route</th>
-                                <th>Items</th>
-                                <th>Qty</th>
-                                <th>Status</th>
-                                <th>Created At</th>
-                                <th>Updated</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {myOrders.map(o => (
-                                <tr key={o.id}>
-                                    <td><span className="order-id">{o.id}</span></td>
-                                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{o.clientName}</td>
-                                    <td>
-                                        <span style={{ fontSize: 12 }}>
-                                            {o.originWarehouse} <ArrowRight size={10} style={{ display: 'inline', verticalAlign: 'middle' }} /> {o.destination}
-                                        </span>
-                                    </td>
-                                    <td style={{ maxWidth: 160 }}>{o.items}</td>
-                                    <td>{o.quantity}</td>
-                                    <td><StatusBadge status={o.status} /></td>
-                                    <td className="text-xs text-muted">{o.createdAt}</td>
-                                    <td className="text-xs text-muted">{o.updatedAt}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {showCreate && <CreateOrderModal onClose={() => setShowCreate(false)} />}
+            <DataTable columns={columns} rows={filteredOrders} rowKey={o => o.id} emptyMessage="No orders found." />
+
+            {/* Create Dialog */}
+            <Dialog open={showCreate} onClose={() => setShowCreate(false)} fullWidth maxWidth="sm">
+                <DialogTitle>Create New Order</DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '16px !important' }}>
+                    <TextField label="Client Name" size="small" required value={form.clientName} onChange={e => setF('clientName', e.target.value)} />
+                    <FormControl size="small">
+                        <InputLabel>Origin Warehouse</InputLabel>
+                        <Select label="Origin Warehouse" value={form.originWarehouse} onChange={e => setF('originWarehouse', e.target.value)}>
+                            {warehouses.map(w => <MenuItem key={w} value={w}>{w}</MenuItem>)}
+                        </Select>
+                    </FormControl>
+                    <TextField label="Destination" size="small" required value={form.destination} onChange={e => setF('destination', e.target.value)} />
+                    <TextField label="Items" size="small" required value={form.items} onChange={e => setF('items', e.target.value)} />
+                    <FormControl size="small">
+                        <InputLabel>Priority</InputLabel>
+                        <Select label="Priority" value={form.priority} onChange={e => setF('priority', e.target.value)}>
+                            <MenuItem value="Normal">Normal</MenuItem>
+                            <MenuItem value="Urgent">Urgent</MenuItem>
+                            <MenuItem value="Express">Express</MenuItem>
+                        </Select>
+                    </FormControl>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowCreate(false)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleCreate} disabled={!form.clientName || !form.destination || !form.items}>Create</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Cancel Dialog */}
+            <Dialog open={!!cancelOrderId} onClose={() => setCancelOrderId(null)} fullWidth maxWidth="sm">
+                <DialogTitle>Cancel Order</DialogTitle>
+                <DialogContent sx={{ pt: '16px !important' }}>
+                    <TextField autoFocus label="Reason for cancellation" fullWidth size="small" required value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setCancelOrderId(null)}>Close</Button>
+                    <Button variant="contained" color="error" onClick={handleCancel} disabled={!cancelReason}>Confirm Cancel</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Notes Dialog */}
+            <Dialog open={!!notesOrderId} onClose={() => setNotesOrderId(null)} fullWidth maxWidth="sm">
+                <DialogTitle>Order Notes</DialogTitle>
+                <DialogContent sx={{ pt: '16px !important' }}>
+                    <TextField autoFocus multiline rows={3} fullWidth size="small" placeholder="Enter notes..." value={notesText} onChange={e => setNotesText(e.target.value)} />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setNotesOrderId(null)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleSaveNotes}>Save</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Priority Dialog */}
+            <Dialog open={!!priorityOrderId} onClose={() => setPriorityOrderId(null)} fullWidth maxWidth="sm">
+                <DialogTitle>Set Priority</DialogTitle>
+                <DialogContent sx={{ pt: '16px !important' }}>
+                    <FormControl fullWidth size="small">
+                        <InputLabel>Priority</InputLabel>
+                        <Select label="Priority" value={priorityLevel} onChange={e => setPriorityLevel(e.target.value)}>
+                            <MenuItem value="Normal">Normal</MenuItem>
+                            <MenuItem value="Urgent">Urgent</MenuItem>
+                            <MenuItem value="Express">Express</MenuItem>
+                        </Select>
+                    </FormControl>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setPriorityOrderId(null)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleSetPriority}>Save</Button>
+                </DialogActions>
+            </Dialog>
         </Layout>
     );
 }

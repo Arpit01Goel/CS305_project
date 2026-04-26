@@ -10,8 +10,10 @@ export type OrderStatus =
     | 'Created'
     | 'Waitlisted'
     | 'Processing'
+    | 'In Transit'
     | 'Dispatched'
-    | 'Delivered';
+    | 'Delivered'
+    | 'Cancelled';
 
 export interface Order {
     id: string;
@@ -27,6 +29,12 @@ export interface Order {
     updatedAt: string;
     podPhoto?: string;
     billingAmount?: number;
+    priority?: string;
+    notes?: string;
+    deliveryNotes?: string;
+    paymentStatus?: string;
+    cancelReason?: string;
+    cancelledAt?: string;
 }
 
 export interface Driver {

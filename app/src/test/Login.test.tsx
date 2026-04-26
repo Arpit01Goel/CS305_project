@@ -1,27 +1,30 @@
 /**
  * tests/Login.test.tsx
- * Tests the Login page: role cards render, selection state, button enable/disable.
+ * Tests the Login page: role cards render, selection state, credential fill, button enable/disable.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppProvider } from '../context/AppContext';
+import { ThemeProvider } from '../context/ThemeContext';
 import Login from '../pages/Login';
 
 function renderLogin() {
     return render(
         <MemoryRouter>
-            <AppProvider>
-                <Login />
-            </AppProvider>
+            <ThemeProvider>
+                <AppProvider>
+                    <Login />
+                </AppProvider>
+            </ThemeProvider>
         </MemoryRouter>
     );
 }
 
 describe('Login Page', () => {
-    it('renders the LogiFlow heading', () => {
+    it('renders the Green Moon heading', () => {
         renderLogin();
-        expect(screen.getByText('LogiFlow')).toBeInTheDocument();
+        expect(screen.getByText('Green Moon')).toBeInTheDocument();
     });
 
     it('renders all 6 role buttons', () => {
@@ -38,7 +41,7 @@ describe('Login Page', () => {
         expect(btn).toBeDisabled();
     });
 
-    it('"Enter Portal" button enables after selecting a role', () => {
+    it('"Enter Portal" button enables after selecting a role (fills credentials)', () => {
         renderLogin();
         const opsBtn = screen.getByText('Operations').closest('button')!;
         fireEvent.click(opsBtn);
@@ -46,24 +49,26 @@ describe('Login Page', () => {
         expect(enterBtn).toBeEnabled();
     });
 
-    it('shows the matched demo user name after selecting a role', () => {
+    it('clicking a role fills the username input correctly', () => {
         renderLogin();
         const whBtn = screen.getByText('Warehouse').closest('button')!;
         fireEvent.click(whBtn);
-        expect(screen.getByText(/Vinod Kapoor/)).toBeInTheDocument();
+        const usernameInput = screen.getByPlaceholderText(/e\.g\. meera/i) as HTMLInputElement;
+        expect(usernameInput.value).toBe('vinod');
     });
 
-    it('selects the correct user for each role', () => {
+    it('fills correct username for each role', () => {
         const cases: [string, string][] = [
-            ['Operations', 'Meera Nair'],
-            ['Finance', 'Priya Desai'],
-            ['Owner', 'Arjun Malhotra'],
+            ['Operations', 'meera'],
+            ['Finance', 'priya'],
+            ['Owner', 'arjun'],
         ];
-        cases.forEach(([role, name]) => {
+        cases.forEach(([role, username]) => {
             const { unmount } = renderLogin();
             const btn = screen.getByText(role).closest('button')!;
             fireEvent.click(btn);
-            expect(screen.getByText(new RegExp(name))).toBeInTheDocument();
+            const usernameInput = screen.getByPlaceholderText(/e\.g\. meera/i) as HTMLInputElement;
+            expect(usernameInput.value).toBe(username);
             unmount();
         });
     });
