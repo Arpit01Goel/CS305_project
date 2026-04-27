@@ -156,15 +156,15 @@ export default function OperationsPage() {
             <Dialog open={showCreate} onClose={() => setShowCreate(false)} fullWidth maxWidth="sm">
                 <DialogTitle>Create New Order</DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '16px !important' }}>
-                    <TextField label="Client Name" size="small" required value={form.clientName} onChange={e => setF('clientName', e.target.value)} />
+                    <TextField label="Client Name" size="small" required value={form.clientName} onChange={e => setF('clientName', e.target.value)} placeholder="Sharma Constructions" />
                     <FormControl size="small">
                         <InputLabel>Origin Warehouse</InputLabel>
                         <Select label="Origin Warehouse" value={form.originWarehouse} onChange={e => setF('originWarehouse', e.target.value)}>
                             {warehouses.map(w => <MenuItem key={w} value={w}>{w}</MenuItem>)}
                         </Select>
                     </FormControl>
-                    <TextField label="Destination" size="small" required value={form.destination} onChange={e => setF('destination', e.target.value)} />
-                    <TextField label="Items" size="small" required value={form.items} onChange={e => setF('items', e.target.value)} />
+                    <TextField label="Destination" size="small" required value={form.destination} onChange={e => setF('destination', e.target.value)} placeholder="Ludhiana" />
+                    <TextField label="Items" size="small" required value={form.items} onChange={e => setF('items', e.target.value)} placeholder="Steel rods" />
                     <FormControl size="small">
                         <InputLabel>Priority</InputLabel>
                         <Select label="Priority" value={form.priority} onChange={e => setF('priority', e.target.value)}>

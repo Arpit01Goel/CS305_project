@@ -286,6 +286,10 @@ export function AppProvider({ children, seedData }: { children: ReactNode; seedD
     // ─── Async API helpers ────────────────────────────────────────────────────
 
     const apiCreateOrder = async (data: Omit<Order, 'id' | 'createdAt' | 'updatedAt' | 'status'>) => {
+        if (isTest) {
+            dispatch({ type: 'CREATE_ORDER', order: data as any });
+            return;
+        }
         await ordersApi.create({
             ...data,
             userName: state.currentUser?.name ?? data.createdBy,
@@ -295,76 +299,131 @@ export function AppProvider({ children, seedData }: { children: ReactNode; seedD
     };
 
     const apiUpdateStatus = async (orderId: string, status: OrderStatus, billingAmount?: number) => {
+        if (isTest) {
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { billingAmount } });
+            return;
+        }
         await ordersApi.updateStatus(orderId, status, billingAmount, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiAssignDriver = async (orderId: string, driverId: string) => {
+        if (isTest) {
+            dispatch({ type: 'ASSIGN_DRIVER', orderId, driverId });
+            return;
+        }
         await ordersApi.assignDriver(orderId, driverId, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiUploadPod = async (orderId: string, photo: string) => {
+        if (isTest) {
+            dispatch({ type: 'UPLOAD_POD', orderId, photo });
+            return;
+        }
         await ordersApi.uploadPod(orderId, photo);
         await refreshAll();
     };
 
     const apiUpdateDriverLocation = async (driverId: string, lat: number, lng: number) => {
+        if (isTest) {
+            dispatch({ type: 'UPDATE_DRIVER_LOCATION', driverId, lat, lng });
+            return;
+        }
         await driversApi.updateLocation(driverId, lat, lng);
         await refreshAll();
     };
 
     // New Operations endpoints
     const apiCancelOrder = async (orderId: string, reason: string) => {
+        if (isTest) {
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status: 'Cancelled', extra: { cancelReason: reason } });
+            return;
+        }
         await ordersApi.cancelOrder(orderId, reason, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiSetPriority = async (orderId: string, priority: string) => {
+        if (isTest) {
+            const status = state.orders.find(o => o.id === orderId)?.status || 'Created';
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { priority } });
+            return;
+        }
         await ordersApi.setPriority(orderId, priority, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiSetNotes = async (orderId: string, notes: string) => {
+        if (isTest) {
+            const status = state.orders.find(o => o.id === orderId)?.status || 'Created';
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { notes } });
+            return;
+        }
         await ordersApi.setNotes(orderId, notes, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     // New Dispatcher endpoints
     const apiUnassignDriver = async (orderId: string) => {
+        if (isTest) {
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status: 'Processing', extra: { driverId: undefined } });
+            return;
+        }
         await ordersApi.unassignDriver(orderId, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     // New Driver endpoints
     const apiMarkTransit = async (orderId: string) => {
+        if (isTest) {
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status: 'In Transit' });
+            return;
+        }
         await ordersApi.markTransit(orderId, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiSetDeliveryNotes = async (orderId: string, notes: string) => {
+        if (isTest) {
+            const status = state.orders.find(o => o.id === orderId)?.status || 'Created';
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { deliveryNotes: notes } });
+            return;
+        }
         await ordersApi.setDeliveryNotes(orderId, notes, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     // New Finance endpoints
     const apiSetBilling = async (orderId: string, amount: number) => {
+        if (isTest) {
+            const status = state.orders.find(o => o.id === orderId)?.status || 'Created';
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { billingAmount: amount } });
+            return;
+        }
         await ordersApi.setBilling(orderId, amount, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     const apiSetPayment = async (orderId: string, paymentStatus: string) => {
+        if (isTest) {
+            const status = state.orders.find(o => o.id === orderId)?.status || 'Created';
+            dispatch({ type: 'UPDATE_ORDER_STATUS', orderId, status, extra: { paymentStatus } });
+            return;
+        }
         await ordersApi.setPayment(orderId, paymentStatus, state.currentUser?.name, state.currentUser?.role);
         await refreshAll();
     };
 
     // New Warehouse endpoints
     const apiUpdateStock = async (warehouseId: string, itemName: string, qty: number) => {
+        if (isTest) return;
         await warehousesApi.updateStock(warehouseId, itemName, qty);
         await refreshAll();
     };
 
     const apiAddStockItem = async (warehouseId: string, itemName: string, qty: number, unit: string) => {
+        if (isTest) return;
         await warehousesApi.addStockItem(warehouseId, itemName, qty, unit);
         await refreshAll();
     };

@@ -1,12 +1,14 @@
 import Chip from '@mui/material/Chip';
 import type { OrderStatus } from '../types';
 
-const STATUS_COLOR: Record<OrderStatus, 'default' | 'info' | 'warning' | 'primary' | 'success'> = {
+const STATUS_COLOR: Record<OrderStatus, 'default' | 'info' | 'warning' | 'primary' | 'success' | 'error'> = {
     Created: 'default',
     Waitlisted: 'warning',
     Processing: 'info',
+    'In Transit': 'info',
     Dispatched: 'primary',
     Delivered: 'success',
+    Cancelled: 'error',
 };
 
 interface StatusChipProps {

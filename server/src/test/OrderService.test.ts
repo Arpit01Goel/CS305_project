@@ -15,7 +15,10 @@ const SCHEMA = `
         items TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1,
         status TEXT NOT NULL DEFAULT 'Created', driver_id TEXT,
         created_by TEXT NOT NULL, created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL, billing_amount REAL, pod_photo TEXT
+        updated_at TEXT NOT NULL, billing_amount REAL, pod_photo TEXT,
+        priority TEXT NOT NULL DEFAULT 'Normal', notes TEXT,
+        delivery_notes TEXT, payment_status TEXT NOT NULL DEFAULT 'Pending',
+        cancel_reason TEXT, cancelled_at TEXT
     );
     CREATE TABLE IF NOT EXISTS audit (
         id TEXT PRIMARY KEY, user_id TEXT NOT NULL, role TEXT NOT NULL,

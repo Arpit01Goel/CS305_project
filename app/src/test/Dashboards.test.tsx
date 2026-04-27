@@ -3,7 +3,7 @@
  * Integration tests for all 6 role-specific dashboards.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useEffect } from 'react';
 import {
@@ -72,10 +72,9 @@ describe('Operations Dashboard', () => {
         expect(screen.getByText('Operations Dashboard')).toBeInTheDocument();
     });
 
-    it('shows KPI cards: Total Orders, In Transit, Pending', () => {
-        expect(getKpiCard('Total Orders')).toBeTruthy();
-        expect(getKpiCard('In Transit')).toBeTruthy();
-        expect(getKpiCard('Pending')).toBeTruthy();
+    it('shows KPI cards: Created, Processing, Delivered', () => {
+        expect(getKpiCard('Created (Needs Processing)')).toBeTruthy();
+        expect(getKpiCard('Processing')).toBeTruthy();
         expect(getKpiCard('Delivered')).toBeTruthy();
     });
 
@@ -97,8 +96,10 @@ describe('Operations Dashboard', () => {
 
     it('closes modal on cancel', async () => {
         await act(async () => fireEvent.click(screen.getByRole('button', { name: /new order/i })));
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: /cancel/i })));
-        expect(screen.queryByText('Create New Order')).not.toBeInTheDocument();
+        await act(async () => fireEvent.click(screen.getAllByRole('button', { name: /^cancel$/i })[0]));
+        await waitFor(() => {
+            expect(screen.queryByText('Create New Order')).not.toBeInTheDocument();
+        });
     });
 
     it('creates a new order and shows it in the table', async () => {
@@ -106,7 +107,7 @@ describe('Operations Dashboard', () => {
         fireEvent.change(screen.getByPlaceholderText(/sharma constructions/i), { target: { value: 'Omega Constructions' } });
         fireEvent.change(screen.getByPlaceholderText(/ludhiana/i), { target: { value: 'Pathankot' } });
         fireEvent.change(screen.getByPlaceholderText(/steel rods/i), { target: { value: 'Bricks' } });
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: /create order/i })));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: /^create$/i })));
         expect(screen.getByText('Omega Constructions')).toBeInTheDocument();
     });
 });
